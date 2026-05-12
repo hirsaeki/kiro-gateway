@@ -731,6 +731,54 @@ with client.messages.stream(
 
 ## 🔧 Debugging
 
+### Application Log File
+
+Application logs are written to stderr by default. For service-style deployments, configure a rotating log file:
+
+```env
+LOG_LEVEL=INFO
+LOG_FILE=logs/kiro-gateway.log
+LOG_ROTATION="10 MB"
+LOG_RETENTION="14 days"
+LOG_COMPRESSION=zip
+```
+
+If `LOG_FILE` is not set, the gateway keeps the default stderr-only behavior. These application logs are separate from the request debug files controlled by `DEBUG_MODE`.
+
+### Windows Shortcut With pipe-logger
+
+If you prefer keeping application logging outside the gateway, pipe stdout and stderr into `pipe-logger`. This works well for a shortcut target or a pseudo-service launched through `conhost --headless`.
+
+Prerequisites:
+
+```powershell
+cargo install pipe-logger
+```
+
+Create the `logs` directory once, then set the shortcut's "Start in" field to the repository directory:
+
+```text
+D:\Users\hsaeki\.local\share\kiro-gateway
+```
+
+Set this as the shortcut target. Put `conhost.exe` on the outside so the shortcut does not briefly create a visible `cmd.exe` console:
+
+```cmd
+conhost --headless cmd /d /c "netstat -ano|findstr :8000|findstr LISTENING>nul&&exit /b||.venv\Scripts\python main.py --host 127.0.0.1 --port 8000 2>&1|pipe-logger logs\kiro-gateway.log -r 10M -c 14 --compress"
+```
+
+The `netstat` check exits immediately if port `8000` is already listening, preventing accidental duplicate starts. `2>&1` sends stderr into the same pipe as stdout. `-r 10M` rotates at 10 MB, `-c 14` keeps up to 14 rotated files, and `--compress` compresses rotated files.
+
+To stop it without matching every `python.exe`, create a second shortcut with this target:
+
+```cmd
+conhost --headless powershell -NoP -C "$p=(Get-NetTCPConnection -LocalPort 8000 -State Listen).OwningProcess;if($p){taskkill /f /t /pid $p}"
+```
+
+This avoids relying on a window title, which is not reliable with `conhost --headless`. It finds the process listening on port `8000`; terminating it closes the pipe, so `pipe-logger` and the parent shell exit as well.
+
+### Request Debug Logs
+
 Debug logging is **disabled by default**. To enable, add to your `.env`:
 
 ```env

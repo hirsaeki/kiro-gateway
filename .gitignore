@@ -23,6 +23,10 @@ build/
 debug_logs*/
 debug*.json
 
+# Runtime application logs
+logs/
+*.log
+
 # Project-specific
 _notes/
 requests/

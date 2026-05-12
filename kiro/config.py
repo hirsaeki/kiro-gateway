@@ -338,6 +338,24 @@ TRUNCATION_RECOVERY: bool = os.getenv("TRUNCATION_RECOVERY", "true").lower() in 
 # Set to DEBUG for detailed troubleshooting
 LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO").upper()
 
+# Optional application log file. When set, logs are written to both stderr and this file.
+# The file sink uses Loguru rotation/retention settings below.
+# Read directly from .env to avoid escape sequence issues on Windows paths.
+_raw_log_file = _get_raw_env_value("LOG_FILE") or os.getenv("LOG_FILE", "")
+LOG_FILE: str = str(Path(_raw_log_file)) if _raw_log_file else ""
+
+# Loguru rotation policy for LOG_FILE. Set to "none" to disable rotation.
+# Examples: "10 MB", "100 MB", "1 day", "00:00", "none"
+LOG_ROTATION: str = os.getenv("LOG_ROTATION", "10 MB")
+
+# Loguru retention policy for rotated LOG_FILE archives.
+# Examples: "7 days", "14 days", "30 days", "10 files"
+LOG_RETENTION: str = os.getenv("LOG_RETENTION", "14 days")
+
+# Compression for rotated LOG_FILE archives. Set to "none" to disable compression.
+# Examples: "zip", "gz", "tar.gz", "none"
+LOG_COMPRESSION: str = os.getenv("LOG_COMPRESSION", "zip")
+
 # ==================================================================================================
 # First Token Timeout Settings (Streaming Retry)
 # ==================================================================================================
@@ -574,4 +592,3 @@ def get_kiro_api_host(region: str) -> str:
 def get_kiro_q_host(region: str) -> str:
     """Return Q API host for the specified region."""
     return KIRO_Q_HOST_TEMPLATE.format(region=region)
-

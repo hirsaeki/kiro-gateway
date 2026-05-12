@@ -731,6 +731,54 @@ with client.messages.stream(
 
 ## 🔧 デバッグ
 
+### アプリケーションログファイル
+
+アプリケーションログはデフォルトで stderr に出力されます。サービス運用では、ローテーション付きログファイルを設定できます：
+
+```env
+LOG_LEVEL=INFO
+LOG_FILE=logs/kiro-gateway.log
+LOG_ROTATION="10 MB"
+LOG_RETENTION="14 days"
+LOG_COMPRESSION=zip
+```
+
+`LOG_FILE` を設定しない場合、従来どおり stderr のみに出力します。このアプリケーションログは、`DEBUG_MODE` で制御するリクエストデバッグファイルとは別物です。
+
+### Windows ショートカット + pipe-logger
+
+アプリケーションログを gateway の外側で扱いたい場合は、stdout と stderr を `pipe-logger` に流します。ショートカットの「リンク先」や、`conhost --headless` で疑似サービス起動する用途に向いています。
+
+事前準備：
+
+```powershell
+cargo install pipe-logger
+```
+
+`logs` ディレクトリを一度作ってから、ショートカットの「作業フォルダー」をリポジトリディレクトリに設定します：
+
+```text
+D:\Users\hsaeki\.local\share\kiro-gateway
+```
+
+ショートカットの「リンク先」に次を設定します。外側を `conhost.exe` にすることで、起動時に `cmd.exe` のコンソールが一瞬表示されるのを避けます：
+
+```cmd
+conhost --headless cmd /d /c "netstat -ano|findstr :8000|findstr LISTENING>nul&&exit /b||.venv\Scripts\python main.py --host 127.0.0.1 --port 8000 2>&1|pipe-logger logs\kiro-gateway.log -r 10M -c 14 --compress"
+```
+
+`netstat` チェックにより、ポート `8000` が既に `LISTENING` の場合は即終了し、多重起動を防ぎます。`2>&1` は stderr を stdout と同じ pipe に流します。`-r 10M` は 10 MB でローテーション、`-c 14` はローテーション済みログを最大 14 個保持、`--compress` はローテーション済みログを圧縮します。
+
+すべての `python.exe` を巻き込まずに停止するには、停止用ショートカットの「リンク先」に次を設定します：
+
+```cmd
+conhost --headless powershell -NoP -C "$p=(Get-NetTCPConnection -LocalPort 8000 -State Listen).OwningProcess;if($p){taskkill /f /t /pid $p}"
+```
+
+`conhost --headless` ではウィンドウタイトルを信頼できないため、タイトルではなくポート `8000` の待受PIDを探します。そのプロセスを終了すると pipe が閉じるため、`pipe-logger` と親シェルも終了します。
+
+### リクエストデバッグログ
+
 デバッグログは**デフォルトで無効**です。有効にするには `.env` に追加：
 
 ```env

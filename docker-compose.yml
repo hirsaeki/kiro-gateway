@@ -33,6 +33,10 @@ services:
       # Optional settings
       - KIRO_REGION=${KIRO_REGION:-us-east-1}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - LOG_FILE=${LOG_FILE:-}
+      - LOG_ROTATION=${LOG_ROTATION:-10 MB}
+      - LOG_RETENTION=${LOG_RETENTION:-14 days}
+      - LOG_COMPRESSION=${LOG_COMPRESSION:-zip}
       - DEBUG_MODE=${DEBUG_MODE:-off}
       
       # VPN/Proxy settings (for restricted networks)
